@@ -6,6 +6,7 @@ namespace TeaPie.Http.Parsing;
 internal class DirectivesLineParser : ILineParser
 {
     private readonly IEnumerable<ILineParser> _parsers = [
+        new TemplateDirectiveLineParser(),
         new AuthProviderDirectiveLineParser(),
         new TestDirectivesLineParser(),
         new RetryStrategyDirectiveLineParser(),

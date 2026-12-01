@@ -1,3 +1,4 @@
+## TEMPLATE
 // The templating loop below repeats the enclosed request block once per item in the collection
 // prepared in the pre-request script, producing one independent request per car - each with its
 // own name, directives, and report entry - instead of copy-pasting the block by hand.

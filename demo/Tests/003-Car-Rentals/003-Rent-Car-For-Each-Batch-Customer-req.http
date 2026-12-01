@@ -1,3 +1,4 @@
+## TEMPLATE
 // This loop's source ('BatchCustomerBookings') was built in this test case's own pre-request
 // script from a collection created by an *earlier* test case's post-response script
 // (001-Customers/002-Add-Customers-Batch) - one loop's output feeding the next loop's input.

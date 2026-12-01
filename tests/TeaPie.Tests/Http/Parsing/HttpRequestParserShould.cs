@@ -199,7 +199,29 @@ public class HttpRequestParserShould
         CheckMethodUriAndExistenceOfContent(parsed, HttpMethod.Trace, _traceRequestUri, false);
     }
 
+    [Theory]
+    [InlineData("## TEMPLATE\nGET https://example.test/items\n", null)]
+    [InlineData("## TEMPLATE foo\nGET https://example.test/items\n",
+        "Unable to parse any of supported directive on line '## TEMPLATE foo'.")]
+    [InlineData("  ## TEMPLATE\nGET https://example.test/items\n",
+        "Unable to parse any of supported directive on line '  ## TEMPLATE'.")]
+    public void IgnoreOnlyTheExactTemplateDirectiveLine(string content, string? expectedError)
+    {
+        var parse = () => GetParsedContextFromContent(content, RequestsIndex.SimpleRequestPath);
+
+        if (expectedError is not null)
+        {
+            parse.Should().Throw<InvalidOperationException>().WithMessage(expectedError);
+            return;
+        }
+
+        parse().Request!.RequestUri.Should().Be(new Uri("https://example.test/items"));
+    }
+
     private static async Task<RequestExecutionContext> GetParsedContext(string path)
+        => GetParsedContextFromContent(await System.IO.File.ReadAllTextAsync(path), path);
+
+    private static RequestExecutionContext GetParsedContextFromContent(string content, string path)
     {
         var services = new ServiceCollection();
         services.AddHttpClient();
@@ -231,7 +253,7 @@ public class HttpRequestParserShould
 
         var requestContext = new RequestExecutionContext(file)
         {
-            RawContent = await System.IO.File.ReadAllTextAsync(path)
+            RawContent = content
         };
 
         parser.Parse(requestContext);

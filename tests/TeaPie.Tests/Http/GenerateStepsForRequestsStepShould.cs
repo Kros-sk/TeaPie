@@ -141,7 +141,7 @@ public class GenerateStepsForRequestsStepShould
         });
 
         var context = RequestHelper.PrepareTestCaseContext(RequestsIndex.RequestWithFullStructure, false);
-        context.RequestsFileContent = content;
+        context.RequestsFileContent = "## TEMPLATE\n" + content;
         var accessor = new TestCaseExecutionContextAccessor { Context = context };
         var appContext = new ApplicationContextBuilder()
             .WithServiceProvider(serviceProvider)

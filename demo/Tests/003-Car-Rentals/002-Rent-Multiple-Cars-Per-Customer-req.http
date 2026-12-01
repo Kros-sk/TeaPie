@@ -1,3 +1,4 @@
+## TEMPLATE
 // A nested loop rents one car per customer per iteration of the inner loop - here, every car
 // on a customer's wishlist. The 'assign' tag captures the outer loop's index so it can still
 // be used once the inner loop starts counting on its own.
