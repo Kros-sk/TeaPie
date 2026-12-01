@@ -239,3 +239,23 @@ Retrying directives apply only to the current request and do not alter registere
 ```
 
 **Registration:** Custom test directives must be registered in `init.csx` before first use using `tp.RegisterTestDirective()`.
+
+### Templating Directive
+
+#### `## TEMPLATE`
+
+**Syntax:** `## TEMPLATE`
+
+**Purpose:** Turn on templating (`{% for %}`, `{% if %}`, `{% unless %}`, `{% assign %}`, `{% raw %}`) for the whole file. It must be the first non-empty line of the file (in a `.tp` file, of the `--- HTTP` section of each test case). Without it, the file is sent as written. Requires TeaPie 1.8.0 or newer.
+
+**Parameters:** None. The directive is case-sensitive and nothing may follow `TEMPLATE` on the line.
+
+**Example:**
+
+```http
+## TEMPLATE
+{% for i in (1..3) %}
+### Create item {{ i }}
+POST {{ApiBaseUrl}}/items
+{% endfor %}
+```
