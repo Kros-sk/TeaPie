@@ -109,7 +109,7 @@ If no `--- TESTCASE` marker is present, the file is treated as a single test cas
 - `--- INIT` and `--- TEST` are optional.
 - Markers are **case-insensitive** (`--- testcase`, `--- http`, etc.).
 - Use `--- END` to terminate each test case when defining multiple test cases.
-- HTTP content follows the same conventions as [Request File](request-file.md) (named requests, variables, [templating loops](../templating-loops.md), etc.). The `###` request separator used in `.http` files works normally inside the `--- HTTP` section without any conflict.
+- HTTP content follows the same conventions as [Request File](request-file.md) (named requests, variables, [templating loops](../templating-loops.md), etc.). The `###` request separator used in `.http` files works normally inside the `--- HTTP` section without any conflict. To use templating, put `## TEMPLATE` on the first non-empty line of the `--- HTTP` section of each test case that needs it; a `## TEMPLATE` line above the section is ignored.
 - For status code validation, use directives such as `## TEST-EXPECT-STATUS: [200, 201]` in the HTTP section rather than asserting in the TEST script. See [Directives](../directives.md) for details.
 
 ## When to Use `.tp` vs Multi-File

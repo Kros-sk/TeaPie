@@ -5,6 +5,7 @@ TeaPie can expand a single request block into multiple independent requests, dri
 | | |
 | --- | --- |
 | **Syntax** | `{% for <item> in <source> %}` ... `{% endfor %}` (write the whole `{% for %}` tag on one line, with spaces around `in`) |
+| **Opt-in** | `## TEMPLATE` as the first non-empty line of the file (in a `.tp` file, of the `--- HTTP` section). Without it, the file is sent as written. |
 | **Where** | `.http` request files and `.tp` files (in their `--- HTTP` section) |
 | **Purpose** | Repeats the enclosed request block once per item in `<source>`, producing one independent request per iteration. Start the loop body with a `###` line: requests are split only at `###` lines, so without it all iterations end up in a single request, the later ones as its body. |
 
@@ -14,13 +15,52 @@ Loop expansion runs **after** the pre-request (`-init.csx`) script and **before*
 
 - Any variable set in `-init.csx` via `tp.SetVariable(...)` is already available as a loop source.
 - Each resulting request behaves exactly like a normal request: it gets its own name, directives (`## TEST-...`, `## AUTH-PROVIDER`, retry directives), and its own entry in the test report.
-- A file is treated as a template only if it contains at least one supported tag: `{% for %}`, `{% if %}`, `{% unless %}`, `{% assign %}` or `{% raw %}` (whitespace control such as `{%-` is allowed). A file using only `{% if %}`/`{% assign %}` with no loop at all is still parsed and rendered by Fluid (see [Conditions and Assignments](#conditions-and-assignments)).
-- Any other file is left completely unchanged, so templating has no effect on ordinary request files. That includes a file whose body happens to contain `{%` text, such as a strftime format (`"{%Y-%m-%d}"`) or a Jinja payload. TeaPie logs a warning for such a file, in case a tag name was misspelled (tag names are case-sensitive).
+- A file is a template only if its first non-empty line is the `## TEMPLATE` directive (see [Opting In](#opting-in)) and it contains at least one supported tag: `{% for %}`, `{% if %}`, `{% unless %}`, `{% assign %}` or `{% raw %}` (whitespace control such as `{%-` is allowed). A file using only `{% if %}`/`{% assign %}` with no loop at all is still parsed and rendered by Fluid (see [Conditions and Assignments](#conditions-and-assignments)).
+- A file without the directive is sent exactly as written, so templating has no effect on ordinary request files, even when they contain `{%` text such as a strftime format (`"{%Y-%m-%d}"`) or a Liquid/Jinja payload. If such a file contains a supported tag, TeaPie logs a warning, in case the directive was forgotten.
+- A file with the directive but without a supported tag is also sent unchanged. TeaPie logs a warning if it contains `{%`, in case a tag name was misspelled (tag names are case-sensitive).
 - In a file that **is** a template, every `{%` is read as Fluid syntax. Wrap literal `{%` text in `{% raw %}...{% endraw %}`, for example `{"fmt": "{% raw %}{%Y-%m-%d}{% endraw %}"}`. Otherwise the file fails to parse. The same rule applies to `#` and `//` comment lines, because `# @name` lines must be templated too. A commented-out loop such as `# {% for i in (1..2) %}` therefore still runs.
+
+## Opting In
+
+Templating is opt-in per file. Put `## TEMPLATE` on the first non-empty line:
+
+```http
+## TEMPLATE
+{% for i in (1..3) %}
+### Create item {{ i }}
+POST {{ApiBaseUrl}}/items
+{% endfor %}
+```
+
+In a `.tp` file, put it on the first line of each `--- HTTP` section that uses templates:
+
+```text
+--- TESTCASE Seed partners
+--- HTTP
+## TEMPLATE
+{% for partner in Partners %}
+### Create partner {{ forloop.index }}
+POST {{ApiBaseUrl}}/partners
+{% endfor %}
+--- END
+```
+
+- In a `.http` file, it is the first non-empty line of the file. Empty lines before it are fine, a comment is not.
+- In a `.tp` file, it is the first non-empty line of the `--- HTTP` section, separately for each `--- TESTCASE`. A directive above the section, for example at the top of the file, is ignored.
+- It is case-sensitive like the other directives (`## template` is not the directive) and nothing may follow `TEMPLATE` on the line.
+- The line stays in the file and in the [expanded content](#inspecting-the-expanded-content). The request it ends up in ignores it.
+
+If a file contains a supported tag but does not start with the directive, it is sent unchanged and TeaPie logs a warning:
+
+```text
+Requests file at 'Tests\seed-req.http' contains template tags, but its first line is not '## TEMPLATE', so it is sent unchanged. To expand the templates, add '## TEMPLATE' as its first line. If the tags are meant to be sent as data, no change is needed.
+```
+
+A `## TEMPLATE` line anywhere else in the file (in a `.tp` file, anywhere else in the `--- HTTP` section) is ignored with a warning, for example `'## TEMPLATE' on line 3 of 'Tests\seed-req.http' is ignored, because it must be the first non-empty line.` For a `.tp` file, both warnings name the test case and the `--- HTTP` section, and the line number counts from the first non-empty line of that section.
 
 ## Upgrading From an Earlier Version
 
-Templating was added in TeaPie 1.8.0. A request file written for an earlier version becomes a template as soon as it contains a supported tag, also in a body sent as data or in a comment, for example a Liquid template posted to an API:
+Templating was added in TeaPie 1.8.0. Request files written for an earlier version have no `## TEMPLATE` directive, so they are sent exactly as before, including a body that contains Liquid or Jinja tags as data:
 
 ```http
 POST {{ApiBaseUrl}}/templates
@@ -29,13 +69,9 @@ Content-Type: application/json
 {"template": "{% if customer %}Hello {{ customer.name }}{% endif %}"}
 ```
 
-After the upgrade, such a file is rendered before it is sent. An undefined name in `{% if %}` is falsy, so this request is sent as `{"template": ""}`, without an error or a warning. Other such files fail with a templating error that stops the run, for example a comment with an `{% if %}` that has no `{% endif %}`. To send the text unchanged, wrap it in `{% raw %}...{% endraw %}`:
+Such a file only adds the warning about a missing directive on each run. No change is needed.
 
-```http
-{"template": "{% raw %}{% if customer %}Hello {{ customer.name }}{% endif %}{% endraw %}"}
-```
-
-Before upgrading, search the collection for `{%` followed by `for`, `if`, `unless`, `assign` or `raw` (also as `{%-`).
+A file with the directive requires TeaPie 1.8.0 or newer. An older version doesn't know the directive: if a `###` line comes before the first request, it sends the tags as literal text, once; otherwise the run fails with `Unable to parse any of supported directive on line '## TEMPLATE'.`
 
 ## Collection Sources
 
@@ -56,6 +92,7 @@ tp.SetVariable("Partners", new[]
 ```
 
 ```http
+## TEMPLATE
 {% for partner in Partners %}
 ### Create partner {{ forloop.index }}: {{ partner.Name }}
 # @name CreatePartner{{ forloop.index }}
@@ -80,6 +117,7 @@ Dotted variable names (e.g. a variable stored as `Temp.FreePartners`) work the s
 Useful for quick smoke tests without a pre-request script:
 
 ```http
+## TEMPLATE
 {% for status in ("new", "used", "certified") %}
 ### Create listing #{{ forloop.index }} with status: {{ status }}
 # @name CreateListing{{ forloop.index }}
@@ -104,6 +142,7 @@ An empty list `()` (or whitespace-only, `(   )`) resolves to zero items, which i
 For a fixed repeat count with no real data behind it:
 
 ```http
+## TEMPLATE
 {% for i in (1..5) %}
 ### Create item {{ i }}
 # @name CreateItem{{ i }}
@@ -201,6 +240,7 @@ The request is sent with both lines of the note in its body. A value such as `{{
 Because request names differ per iteration (`CreatePartner1`, `CreatePartner2`, ...), a later request cannot reference a fixed name like `{{CreatePartner.response...}}`. Combine `forloop.index` with the `prepend`/`append` filters to build the reference dynamically. The `{{` and `}}` must be written in this same expression (see [Values From Data Stay Data](#values-from-data-stay-data)):
 
 ```http
+## TEMPLATE
 {% for tenant in Tenants %}
 ### Create company ({{ tenant.Label }})
 ## TEST-JSON-HAS-ID-PROPERTY: {{ forloop.index | prepend: "Temp.Attachments.CompanyId_" }}
@@ -245,6 +285,7 @@ A name built with `{{ }}` is only known after rendering, so it is not checked ag
 A single request file can contain several `{% for %}` loops, including plain (non-looped) requests between them:
 
 ```http
+## TEMPLATE
 {% for product in Products %}
 ### Create product {{ forloop.index }}
 # @name CreateProduct{{ forloop.index }}
@@ -265,6 +306,7 @@ POST {{ApiBaseUrl}}/categories
 A `{% for %}` can be nested inside another `{% for %}`. Use `{% assign %}` to capture the outer loop's `forloop.index` under a different name before the inner loop starts, since the inner loop's own `forloop` shadows the outer one:
 
 ```http
+## TEMPLATE
 {% for company in Companies %}
 {% assign companyIndex = forloop.index %}
 {% for license in company.Licenses %}
@@ -286,6 +328,7 @@ All requests produced by a top-level loop (the outer loop and everything nested 
 Inside a loop body — or anywhere at the top level of the file, even with no loop involved — you can also use `{% if %}` / `{% elsif %}` / `{% else %}` / `{% unless %}` and `{% assign %}`. These are plain Fluid tags with their usual semantics; TeaPie adds no special behavior beyond making its own variables (see [How Expansion Works](#how-expansion-works-and-what-it-leaves-alone)) and `forloop` available to the conditions.
 
 ```http
+## TEMPLATE
 {% for partner in Partners %}
 {% if partner.IsPreferred %}
 ### Create preferred partner {{ forloop.index }}: {{ partner.Name }}
@@ -322,7 +365,7 @@ A few things worth knowing:
 | `{% if %}` / `{% elsif %}` / `{% else %}` / `{% endif %}`, `{% unless %}` / `{% endunless %}` | Conditions (see [Conditions and Assignments](#conditions-and-assignments)) |
 | `{% assign %}` | Values local to the file (see [Conditions and Assignments](#conditions-and-assignments)) |
 | `{% raw %}` ... `{% endraw %}` | Literal text such as `{%` or `{{ item }}`, written into the expanded file as is. A TeaPie reference such as `{{ApiBaseUrl}}` in it is still resolved afterwards, as anywhere else in the file |
-| `{% comment %}` ... `{% endcomment %}` | Text left out of the expanded file; tags inside it are ignored. A `{% comment %}` alone doesn't make a file a template (see [How It Fits the Pipeline](#how-it-fits-the-pipeline)) |
+| `{% comment %}` ... `{% endcomment %}` | Text left out of the expanded file; tags inside it are ignored. A file with only `{% comment %}` tags is sent unchanged, comments included (see [How It Fits the Pipeline](#how-it-fits-the-pipeline)) |
 
 Other Liquid tags are not supported. Fluid still processes some of them in a templated file (e.g. `{% case %}`, `{% capture %}`, `{% cycle %}`, `{% break %}`, `{% continue %}`, `{% increment %}`), but TeaPie does not take them into account, so their results are not guaranteed and may change in a future version. For example, a `{% capture %}` value appears only in a `{{ }}` expression that also references a loop variable, `forloop` or an assigned name, and `{% include %}` / `{% render %}` fail, because templates can't read files. Tags that Fluid doesn't know, such as `{% tablerow %}`, are a parse error. `{% liquid %}` is rejected with an error naming its position, because Fluid would read the rest of the file as its statements.
 
@@ -359,12 +402,14 @@ Problems with loop sources and with the structure of a template fail loudly inst
 | A loop's collection has more than **1000** items (a top-level source or a fixed inner source such as `(1..5000)` is checked before rendering; an inner source taken from an outer item, such as `company.Licenses`, each time that inner loop starts) | Error naming the loop and its item count. `limit:` does not help: the whole collection counts, because it is loaded before `limit:` applies |
 | A top-level loop, together with the loops nested in it, would generate more than **1000** requests (each top-level loop in a file is counted on its own) | Error as soon as the 1001st request is generated, to prevent runaway expansion |
 | A numeric range bound (e.g. `(1..99999999999)`) is too large to fit a 32-bit integer | Error naming the offending bound, instead of a raw overflow failure* |
-| Missing `{% endfor %}`, a stray `{% endfor %}` with no matching `{% for %}`, or malformed `{% for %}` syntax | Error identifying the malformed tag. A malformed `{% for %}` tag (e.g. a missing `in`, item or source, a missing `%}`, no space around `in`, or a source or options continued on the next line) is reported with its text, its position and the supported form, e.g. `invalid '{% for %}' tag '{% for i (1..2) %}' at (3:1). Write it on one line as '{% for <item> in <collection> %}', for example '{% for car in Cars %}'.` (A file whose only tag is a stray `{% endfor %}` is not a template, so it gets the warning below instead.) |
+| Missing `{% endfor %}`, a stray `{% endfor %}` with no matching `{% for %}`, or malformed `{% for %}` syntax | Error identifying the malformed tag. A malformed `{% for %}` tag (e.g. a missing `in`, item or source, a missing `%}`, no space around `in`, or a source or options continued on the next line) is reported with its text, its position and the supported form, e.g. `invalid '{% for %}' tag '{% for i (1..2) %}' at (3:1). Write it on one line as '{% for <item> in <collection> %}', for example '{% for car in Cars %}'.` (A file with `## TEMPLATE` whose only tag is a stray `{% endfor %}` is not a template, so it gets the warning about `{%` without a supported tag instead.) |
 | A `{% raw %}` without its `{% endraw %}` | Error naming the position of the `{% raw %}`, e.g. `missing '{% endraw %}' for the '{% raw %}' at (4:5).` |
 | A `{% liquid %}` tag | Error naming its position — write each statement as a separate tag instead |
 | A loop source that is a TeaPie variable reassigned with `{% assign %}` before the loop, e.g. `{% assign Cars = Cars \| where: "Active", true %}` | Error naming the source and the loop's position — prepare the collection in the `-init.csx` script instead |
 | An `{% else %}` branch in a loop over a numeric range, e.g. `{% for i in (1..3) %}` ... `{% else %}` ... `{% endfor %}` | Error naming the loop and its position — Fluid does not support `{% else %}` there. An `{% else %}` of a loop over a collection variable or an inline list such as `(1, 2, 3)` works, and so does an `{% else %}` of an `{% if %}` or of a nested loop inside the range loop |
-| A file contains `{%` but no supported tag (see [How It Fits the Pipeline](#how-it-fits-the-pipeline)) | Warning (not an error); the file is sent unchanged |
+| A file starts with `## TEMPLATE` and contains `{%` but no supported tag (see [How It Fits the Pipeline](#how-it-fits-the-pipeline)) | Warning (not an error); the file is sent unchanged |
+| A file contains a supported tag but its first non-empty line is not `## TEMPLATE` (see [Opting In](#opting-in)) | Warning (not an error); the file is sent unchanged |
+| A `## TEMPLATE` line is not the first non-empty line | Warning (not an error); the line is ignored |
 | Nested `{% for %}` loops | Supported — see [Multiple Loops in One File](#multiple-loops-in-one-file); a top-level loop's combined request count (across all its nesting levels) is what counts against the 1000-request limit above |
 | An item property referenced in the loop body does not exist (e.g. `{{ partner.Typo }}`) | Error naming the missing member and its first use, when the item is a typed object (also in `{% if %}`). A missing key of a dictionary or JSON item is an empty value, not an error |
 | Rendering the file requires more than **200 000** Fluid evaluation steps (e.g. many `{{ }}`/`{% %}` expressions repeated across items, or nested loops that together run too many times) | Error suggesting the file be checked for repeated expressions or split into smaller loops — this is separate from, and on top of, the 1000-request cap |
@@ -385,6 +430,7 @@ All errors include the request file's path to make them actionable. The numeric 
 An inner loop's source may legitimately be empty for some outer items — a newly created company with no customers yet is a valid case, not a mistake — so it is **not** an error. That outer item simply produces no requests from the inner loop (or renders the loop's `{% else %}` branch, if it has one), while everything else in the file runs normally:
 
 ```http
+## TEMPLATE
 {% for company in Companies %}
 ### Create company {{ company.Name }}
 POST {{ApiBaseUrl}}/companies
@@ -422,7 +468,7 @@ If the expansion of a file fails, nothing is dumped for it. The error names the 
 
 A rendered value with a line break, `###`, `{{` or `}}` appears in the dump as a reference such as `{{__teapie_value_1}}` (see [Values From Data Stay Data](#values-from-data-stay-data)), so a dumped file can't be run on its own.
 
-Only files that contain templates are dumped, after their `-init.csx` script has run, so the output matches what is actually executed. The requests are still sent as usual — the dump is a by-product of a normal run (expansion depends on variables set by scripts and earlier requests, so it can't be produced without running them). A `.tp` file is written with an extra `.http` extension (e.g. `seed.tp.http`), since only its request part is expanded. When the `.tp` file holds named test cases (`--- TESTCASE <Name>`), each of them is written separately with its name in the file name (e.g. `seed.tp.First.http` and `seed.tp.Second.http`), and the console header shows it as `seed.tp (First)`. Characters that a file name can't contain are replaced with `_`.
+Only templated files (with `## TEMPLATE` and at least one supported tag) are dumped, after their `-init.csx` script has run, so the output matches what is actually executed. The requests are still sent as usual — the dump is a by-product of a normal run (expansion depends on variables set by scripts and earlier requests, so it can't be produced without running them). A `.tp` file is written with an extra `.http` extension (e.g. `seed.tp.http`), since only its request part is expanded. When the `.tp` file holds named test cases (`--- TESTCASE <Name>`), each of them is written separately with its name in the file name (e.g. `seed.tp.First.http` and `seed.tp.Second.http`), and the console header shows it as `seed.tp (First)`. Characters that a file name can't contain are replaced with `_`.
 
 The expansion is also logged:
 

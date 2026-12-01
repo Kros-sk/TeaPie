@@ -2,19 +2,31 @@
 
 Expand a single request block in a `.http`/`.tp` file into many independent requests, driven by a collection — for data-driven scenarios (seeding N entities, running the same check against a list of inputs) without copy-pasting request blocks or writing imperative loops in `.csx`.
 
-**Requires:** TeaPie 1.8.0 or newer. Older versions send the tags as literal text.
+**Requires:** TeaPie 1.8.0 or newer. Older versions don't know the `## TEMPLATE` directive: they send the tags as literal text once if a `###` line comes before the first request, and otherwise fail with `Unable to parse any of supported directive on line '## TEMPLATE'.`
 
 **Syntax:** `{% for <item> in <source> %}` ... `{% endfor %}` (write the whole `{% for %}` tag on one line, with spaces around `in`). Start the loop body with a `###` line: requests are split only at `###`, so without it all iterations end up in a single request, the later ones as its body.
 
-**Where:** `.http` request files and `.tp` files (in their `--- HTTP` section)
+**Where:** `.http` request files and `.tp` files (in their `--- HTTP` section). In a `.tp` file, `## TEMPLATE` goes on the first line of each `--- HTTP` section that uses templates:
 
-Loop expansion runs **after** the pre-request (`-init.csx`) script and **before** requests are split into individual test steps, so a variable set via `tp.SetVariable(...)` is already available as a loop source. Each resulting request behaves exactly like a normal request: its own name, its own directives, its own report entry. Only a file that contains a supported tag (`{% for %}`, `{% if %}`, `{% unless %}`, `{% assign %}` or `{% raw %}`) is templated. A file using only `{% if %}`/`{% assign %}` with no `{% for %}` is still parsed and rendered (see [Conditions and assignments](#conditions-and-assignments) below). Any other file is left completely unchanged, even if it contains `{%` text (e.g. a `"{%Y-%m-%d}"` body); TeaPie logs a warning for it in case a tag is misspelled. In a templated file, every `{%`, including on `#` comment lines, is Fluid syntax: wrap literal `{%` text in `{% raw %}...{% endraw %}`. A commented-out loop still runs.
+```text
+--- TESTCASE Seed partners
+--- HTTP
+## TEMPLATE
+{% for partner in Partners %}
+### Create partner {{ forloop.index }}
+POST {{ApiBaseUrl}}/partners
+{% endfor %}
+--- END
+```
+
+Loop expansion runs **after** the pre-request (`-init.csx`) script and **before** requests are split into individual test steps, so a variable set via `tp.SetVariable(...)` is already available as a loop source. Each resulting request behaves exactly like a normal request: its own name, its own directives, its own report entry. Templating is opt-in: only a file whose first non-empty line is `## TEMPLATE` (in a `.tp` file, the first non-empty line of each `--- HTTP` section; a directive above the section is ignored) and that contains a supported tag (`{% for %}`, `{% if %}`, `{% unless %}`, `{% assign %}` or `{% raw %}`) is templated. The directive is case-sensitive, nothing may follow `TEMPLATE`, and the line stays in the file (requests ignore it). A file with a supported tag but no directive is sent unchanged with a warning, and a `## TEMPLATE` line anywhere else in the file or `--- HTTP` section is ignored with a warning (one above the section is dropped silently). A file using only `{% if %}`/`{% assign %}` with no `{% for %}` is still parsed and rendered (see [Conditions and assignments](#conditions-and-assignments) below). A file without the directive is sent exactly as written, even if it contains `{%` text (e.g. a `"{%Y-%m-%d}"` body or a Liquid payload). A file with the directive but no supported tag is also sent unchanged; TeaPie logs a warning if it contains `{%`, in case a tag is misspelled. In a templated file, every `{%`, including on `#` comment lines, is Fluid syntax: wrap literal `{%` text in `{% raw %}...{% endraw %}`. A commented-out loop still runs.
 
 ## Collection Sources
 
 **1. A variable** (most common — typically set in `-init.csx`):
 
 ```http
+## TEMPLATE
 {% for partner in Partners %}
 ### Create partner {{ forloop.index }}: {{ partner.Name }}
 # @name CreatePartner{{ forloop.index }}
@@ -59,6 +71,7 @@ Always include `{{ forloop.index }}` (or another per-iteration value) in `# @nam
 A `{% for %}` can be nested inside another `{% for %}`, and a file can contain multiple loops (nested or sibling) plus plain requests between them. The inner loop's own `forloop` shadows the outer one — capture the outer index first with `{% assign %}`:
 
 ```http
+## TEMPLATE
 {% for company in Companies %}
 {% assign companyIndex = forloop.index %}
 {% for license in company.Licenses %}
@@ -78,7 +91,7 @@ All requests produced by a top-level loop (outer loop + everything nested inside
 
 Inside a loop body — or at the top level with no loop at all — `{% if %}`/`{% elsif %}`/`{% else %}`/`{% unless %}` and `{% assign %}` are also supported, with plain Fluid semantics. An undefined name in a condition is falsy, not an error, and so is a missing key of a dictionary or JSON item. A missing member of a typed item (`{% if partner.Typo %}`) is an error. A dotted TeaPie variable name (e.g. `Temp.Flag`) can only be a loop source. In a condition, `{% assign %}` or rendered `{{ }}`, it is read as member access on `Temp` (undefined), so `{% if Temp.Flag %}` is always false. `{% if {{ Temp.Flag }} %}` is a parse error. Copy the value to a name without dots in `-init.csx` (`tp.SetVariable("HasFlag", tp.GetVariable<bool>("Temp.Flag"));`, then `{% if HasFlag %}`). `{% assign %}` is local to the file: it never sets or overrides a TeaPie variable (use `tp.SetVariable(...)` in `-init.csx` to share a value). Inside the file it follows Liquid semantics: a value is visible from where it is assigned to the end of the file (conditions and `{{ }}` alike), so a loop-body assignment persists into later iterations and after the loop. Don't assign a name that is also a TeaPie variable: it hides the variable within the file (TeaPie logs a warning), and a later loop over that name is an error (the loop would still read the TeaPie variable; filter or sort the collection in `-init.csx`).
 
-**Supported tags:** `{% for %}` (its `{% else %}` branch renders only in an inner loop whose source comes from an outer loop's item, e.g. `company.Customers`, for an outer item with an empty collection; an empty top-level collection is an error even with `{% else %}`, and `{% else %}` in a loop over a numeric range is an error), `{% if %}`/`{% elsif %}`/`{% else %}`, `{% unless %}`, `{% assign %}`, `{% raw %}` (literal text) and `{% comment %}` (left out; alone it doesn't make a file a template). Other Liquid tags are not supported. Fluid still processes some (`case`, `capture`, `cycle`, `break`, `continue`, `increment`), but without any guarantee. A `capture` value only shows in a `{{ }}` that also references a loop variable, `forloop` or an assigned name. `include`/`render` fail, unknown tags (`tablerow`) are a parse error, and `liquid` is rejected with an error naming its position.
+**Supported tags:** `{% for %}` (its `{% else %}` branch renders only in an inner loop whose source comes from an outer loop's item, e.g. `company.Customers`, for an outer item with an empty collection; an empty top-level collection is an error even with `{% else %}`, and `{% else %}` in a loop over a numeric range is an error), `{% if %}`/`{% elsif %}`/`{% else %}`, `{% unless %}`, `{% assign %}`, `{% raw %}` (literal text) and `{% comment %}` (left out; a file with only `{% comment %}` tags is sent unchanged, comments included). Other Liquid tags are not supported. Fluid still processes some (`case`, `capture`, `cycle`, `break`, `continue`, `increment`), but without any guarantee. A `capture` value only shows in a `{{ }}` that also references a loop variable, `forloop` or an assigned name. `include`/`render` fail, unknown tags (`tablerow`) are a parse error, and `liquid` is rejected with an error naming its position.
 
 **Tag lines and whitespace control:** a tag on its own line leaves an empty line behind. That is harmless before `###` or in a body. Between the request line and the headers, or between two headers, it ends the headers, so the rest is sent as the body. Start such a tag with `{%-` (removes the line break before it) to drop exactly that line:
 

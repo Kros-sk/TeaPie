@@ -31,8 +31,20 @@ Directives in `.http` files can be divided scope-wise as follows:
 - [Authentication Directives](#authentication-directives)
 - [Retrying Directives](#retrying-directives)
 - [Testing Directives](#testing-directives)
+- [Templating Directive](#templating-directive)
 
-All of these directives continue to apply per-iteration when the request block they belong to is inside a `{% for %}...{% endfor %}` loop — see [Templating Loops](templating-loops.md).
+All of these directives except `## TEMPLATE` (which applies to the whole file) continue to apply per-iteration when the request block they belong to is inside a `{% for %}...{% endfor %}` loop — see [Templating Loops](templating-loops.md).
+
+### Templating Directive
+
+#### `## TEMPLATE` Directive
+
+|   |   |
+|----------------------|----------------|
+| **Syntax** | `## TEMPLATE` |
+| **Example Usage** | First line of a request file that uses `{% for %}`, `{% if %}`, `{% unless %}`, `{% assign %}` or `{% raw %}` |
+| **Purpose** | Turns on [templating](templating-loops.md) for the whole file, not for a single request. It must be the first non-empty line of the file (in a `.tp` file, the first non-empty line of the `--- HTTP` section). Without it, the file is sent as written. Requires TeaPie 1.8.0 or newer. |
+| **Parameters** | None. Nothing may follow `TEMPLATE` on the line. |
 
 ### Authentication Directives
 

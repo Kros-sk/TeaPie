@@ -47,9 +47,10 @@ This gives you comprehensive access to headers and body content of named request
 
 ### Templating Loops
 
-A request block can be repeated for every item in a collection using a `{% for %}` ... `{% endfor %}` loop, turning one request definition into many independent requests:
+A request block can be repeated for every item in a collection using a `{% for %}` ... `{% endfor %}` loop, turning one request definition into many independent requests. Templating is opt-in: the file must start with the `## TEMPLATE` directive on its first non-empty line.
 
 ```http
+## TEMPLATE
 {% for partner in Partners %}
 ### Create partner {{ forloop.index }}: {{ partner.Name }}
 # @name CreatePartner{{ forloop.index }}
