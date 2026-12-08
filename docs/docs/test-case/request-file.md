@@ -11,6 +11,19 @@
 
 A [**request file**](https://learn.microsoft.com/en-us/aspnet/core/test/http-files?view=aspnetcore-9.0) can contain one or more HTTP requests. To separate requests, use the `###` comment line between two requests.
 
+### HTTP Methods
+
+A request can use any of these methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, `TRACE` and `QUERY`.
+
+`QUERY` ([RFC 10008](https://www.rfc-editor.org/rfc/rfc10008)) is a safe and idempotent read that carries its input in the request body:
+
+```http
+QUERY {{ApiBaseUrl}}/members
+Content-Type: application/json
+
+{ "companyId": 5, "userIds": [1, 2, 3] }
+```
+
 ### Named Request
 
 You can also name your requests for easier management by adding a metadata line just before request definition:

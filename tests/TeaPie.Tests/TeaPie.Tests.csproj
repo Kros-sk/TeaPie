@@ -107,6 +107,9 @@
     <None Update="Demo\Requests\TRACE_Plain.http">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="Demo\Requests\QUERY.http">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="Demo\Requests\PUT_Plain.http">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

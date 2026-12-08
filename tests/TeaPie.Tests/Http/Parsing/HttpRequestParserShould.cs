@@ -18,6 +18,7 @@ public class HttpRequestParserShould
     private readonly Uri _baseRequestUri = new("https://jsonplaceholder.typicode.com/posts");
     private readonly Uri _specificRequestUri = new("https://jsonplaceholder.typicode.com/posts/1");
     private readonly Uri _traceRequestUri = new("https://postman-echo.com/trace");
+    private readonly Uri _queryRequestUri = new("https://example.com/items");
 
     [Fact]
     public async Task ParseSimpleRequestCorrectly()
@@ -197,6 +198,15 @@ public class HttpRequestParserShould
     {
         var parsed = await GetParsedContext(RequestsIndex.PlainTraceRequestPath);
         CheckMethodUriAndExistenceOfContent(parsed, HttpMethod.Trace, _traceRequestUri, false);
+    }
+
+    [Fact]
+    public async Task ParseQueryRequestCorrectly()
+    {
+        var parsed = await GetParsedContext(RequestsIndex.PlainQueryRequestPath);
+
+        CheckMethodUriAndExistenceOfContent(parsed, new HttpMethod("QUERY"), _queryRequestUri, true);
+        await CheckBody(parsed, "\"userId\": 1");
     }
 
     private static async Task<RequestExecutionContext> GetParsedContext(string path)
