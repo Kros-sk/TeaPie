@@ -30,6 +30,9 @@ internal static class RequestsIndex
     public static readonly string PlainTraceRequestPath =
         Path.Combine(RootFolderFullPath, $"TRACE{Constants.RequestFileExtension}");
 
+    public static readonly string PlainQueryRequestPath =
+        Path.Combine(RootFolderFullPath, $"QUERY{Constants.RequestFileExtension}");
+
     public static readonly string SimpleRequestPath =
         Path.Combine(RootFolderFullPath, $"SimpleRequest{Constants.RequestFileExtension}");
 

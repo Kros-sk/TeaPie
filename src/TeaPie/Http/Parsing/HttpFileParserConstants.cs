@@ -51,7 +51,7 @@ internal static class HttpFileParserConstants
     #region Request Definition
 
     public const string RequestMethodAndUriLinePattern =
-        @"\b(GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|TRACE)\b\s+.+";
+        @"\b(GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|TRACE|QUERY)\b\s+.+";
 
     public const string HttpHeaderSeparator = ":";
     public const string HttpCommentPrefix = "# ";
@@ -67,6 +67,7 @@ internal static class HttpFileParserConstants
     public const string HttpHeadMethodDirective = "HEAD";
     public const string HttpOptionsMethodDirective = "OPTIONS";
     public const string HttpTraceMethodDirective = "TRACE";
+    public const string HttpQueryMethodDirective = "QUERY";
 
     public static readonly IReadOnlyDictionary<string, HttpMethod> HttpMethodsMap =
         new Dictionary<string, HttpMethod>(StringComparer.OrdinalIgnoreCase)
@@ -78,7 +79,8 @@ internal static class HttpFileParserConstants
             { HttpDeleteMethodDirective, HttpMethod.Delete },
             { HttpHeadMethodDirective, HttpMethod.Head },
             { HttpOptionsMethodDirective, HttpMethod.Options },
-            { HttpTraceMethodDirective, HttpMethod.Trace }
+            { HttpTraceMethodDirective, HttpMethod.Trace },
+            { HttpQueryMethodDirective, new HttpMethod(HttpQueryMethodDirective) }
         };
 
     #endregion

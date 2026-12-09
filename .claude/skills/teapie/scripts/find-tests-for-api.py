@@ -31,7 +31,7 @@ from typing import Dict, List, Optional, Tuple
 
 # Import parse_http_file from parse-http-file.py
 # We'll duplicate the necessary functions to avoid import issues
-HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS', 'TRACE']
+HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS', 'TRACE', 'QUERY']
 
 
 class HttpRequest:

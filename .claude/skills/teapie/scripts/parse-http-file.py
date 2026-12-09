@@ -28,7 +28,7 @@ from typing import Dict, List, Optional
 
 
 # HTTP methods supported by TeaPie
-HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS', 'TRACE']
+HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS', 'TRACE', 'QUERY']
 
 
 class HttpRequest:

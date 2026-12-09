@@ -1,0 +1,6 @@
+﻿QUERY https://example.com/items
+Content-Type: application/json
+
+{
+  "userId": 1
+}
